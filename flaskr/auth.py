@@ -25,11 +25,12 @@ def register():
         if error is None:
             try:
                 db.execute(
-                    "Insert INTO user (username, password) VALUES (?, ?)",
+                    "INSERT INTO user (username, password) VALUES (?, ?)",
                     (username, generate_password_hash(password)),
                 )
+                db.commit()
             except db.IntegrityError:
-                error = f"User {username} is already registerd."
+                error = f"User {username} is already registered."
             else:
                 return redirect(url_for("auth.login"))
 
@@ -50,8 +51,8 @@ def login():
 
         if user is None:
             error = 'Incorrect username.'
-        elif not check_password_hash(user['passowrd'], password):
-            error = 'Incorrect passoword.'
+        elif not check_password_hash(user['password'], password):
+            error = 'Incorrect password.'
 
         if error is None:
             session.clear()
@@ -61,6 +62,17 @@ def login():
         flash(error)
 
     return render_template('auth/login.html')
+
+@bp.before_app_request
+def load_logged_in_user():
+    user_id = session.get('user_id')
+
+    if user_id is None:
+        g.user = None
+    else:
+        g.user = get_db().execute(
+            'SELECT * FROM user WHERE id = ?', (user_id,)
+        ).fetchone()
 
 @bp.route('/logout')
 def logout():
